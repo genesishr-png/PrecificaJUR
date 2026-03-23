@@ -1,5 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithRedirect } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithRedirect, getRedirectResult } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -44,5 +43,15 @@ window.FirebaseAuth = {
 onAuthStateChanged(auth, (user) => {
   if (window.handleAuthStateChange) {
     window.handleAuthStateChange(user);
+  }
+});
+
+// Captura erros no retorno da página do Google
+getRedirectResult(auth).catch((error) => {
+  console.error("Erro no retorno do Google:", error);
+  const errContainer = document.getElementById('authError');
+  if (errContainer) {
+    errContainer.textContent = `Erro Firebase Redirect: ${error.message || error.code}`;
+    errContainer.style.display = 'block';
   }
 });
