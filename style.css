@@ -1123,6 +1123,27 @@ select {
   color: var(--text);
 }
 
+/* ─── LOGIN OVERLAY ──────────────────────────────────── */
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 40px 32px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: var(--shadow-lg);
+}
+
 .modal-proposta-title {
   font-size: 17px;
   font-weight: 700;

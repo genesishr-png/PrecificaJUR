@@ -14,6 +14,158 @@ const state = {
   classificador: {},   // { q0: val, q1: val, ... }
 };
 
+// ─── FIREBASE SINCIONIZAÇÃO ───────────────────────────────
+let currentUserUid = null;
+let saveTimeout = null;
+
+function scheduleSave() {
+  if (!currentUserUid || !window.FirebaseAuth) return;
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => {
+    window.FirebaseAuth.saveData(currentUserUid, state)
+      .catch(e => console.error("Error saving to Firestore:", e));
+  }, 1500); // 1.5s debounce
+}
+
+window.handleAuthStateChange = async (user) => {
+  const authModal = document.getElementById('authModal');
+  const authHeaderInfo = document.getElementById('authHeaderInfo');
+  const authError = document.getElementById('authError');
+  if(authError) authError.style.display = 'none';
+
+  if (user) {
+    currentUserUid = user.uid;
+    document.getElementById('userEmailDisplay').textContent = user.email;
+    if(authModal) authModal.style.display = 'none';
+    if(authHeaderInfo) authHeaderInfo.style.display = 'flex';
+    
+    // Load data from Firestore
+    try {
+      if (window.FirebaseAuth) {
+        const savedState = await window.FirebaseAuth.loadData(user.uid);
+        if (savedState) {
+          if (savedState.colaboradores) state.colaboradores = savedState.colaboradores;
+          if (savedState.custoFixo !== undefined) {
+            state.custoFixo = savedState.custoFixo;
+            const cfEl = document.getElementById('custoFixo');
+            if (cfEl) cfEl.value = fmt(savedState.custoFixo);
+          }
+          if (savedState.impostoEscritorio !== undefined) {
+             state.impostoEscritorio = savedState.impostoEscritorio;
+             document.getElementById('impostoEscritorio').value = savedState.impostoEscritorio;
+          }
+          if (savedState.margemPadrao !== undefined) {
+             state.margemPadrao = savedState.margemPadrao;
+             document.getElementById('margemPadrao').value = savedState.margemPadrao;
+             // Update the visually selected margin button
+             document.querySelectorAll('.margin-btn').forEach(b => {
+                b.classList.remove('active');
+                if(parseInt(b.textContent) === savedState.margemPadrao) b.classList.add('active');
+             });
+          }
+          if (savedState.classificador) {
+             state.classificador = savedState.classificador;
+             // restore visual buttons for classifier
+             setTimeout(() => {
+                for (let qId in state.classificador) {
+                  const val = state.classificador[qId];
+                  document.querySelectorAll(`[data-q="${qId}"]`).forEach(b => {
+                    if (parseInt(b.dataset.val) === val) b.classList.add('selected');
+                  });
+                }
+             }, 100);
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Erro ao carregar dados:", e);
+    }
+    
+    renderColaboradores();
+    atualizarResultadoClassificador();
+    recalcular();
+  } else {
+    // Logged out
+    currentUserUid = null;
+    if(authModal) authModal.style.display = 'flex';
+    if(authHeaderInfo) authHeaderInfo.style.display = 'none';
+    document.getElementById('userEmailDisplay').textContent = '';
+    
+    // reset state
+    state.colaboradores = [];
+    state.custoFixo = 0;
+    state.classificador = {};
+    document.getElementById('custoFixo').value = '';
+    document.querySelectorAll('.opcao-btn').forEach(b => b.classList.remove('selected'));
+    
+    renderColaboradores();
+    recalcular();
+  }
+};
+
+window.submitLogin = async () => {
+  const email = document.getElementById('authEmail').value;
+  const pass = document.getElementById('authPassword').value;
+  const err = document.getElementById('authError');
+  try {
+    const btn = document.getElementById('btnLoginBtn');
+    btn.textContent = 'Carregando...';
+    btn.disabled = true;
+    await window.FirebaseAuth.login(email, pass);
+    btn.textContent = 'Entrar no Sistema';
+    btn.disabled = false;
+  } catch (e) {
+    err.textContent = 'Erro de login. Verifique e-mail e senha.';
+    err.style.display = 'block';
+    document.getElementById('btnLoginBtn').textContent = 'Entrar no Sistema';
+    document.getElementById('btnLoginBtn').disabled = false;
+  }
+};
+
+window.submitRegister = async () => {
+  const email = document.getElementById('authEmail').value;
+  const pass = document.getElementById('authPassword').value;
+  const err = document.getElementById('authError');
+  try {
+    const btn = document.getElementById('btnRegisterBtn');
+    btn.textContent = 'Criando...';
+    btn.disabled = true;
+    await window.FirebaseAuth.register(email, pass);
+    btn.textContent = 'Criar Nova Conta';
+    btn.disabled = false;
+  } catch (e) {
+    let code = e.code;
+    if (code === 'auth/weak-password') err.textContent = 'A senha deve ter pelo menos 6 caracteres.';
+    else if (code === 'auth/email-already-in-use') err.textContent = 'Este e-mail já está em uso.';
+    else err.textContent = 'Erro ao criar conta. Tente novamente.';
+    err.style.display = 'block';
+    document.getElementById('btnRegisterBtn').textContent = 'Criar Nova Conta';
+    document.getElementById('btnRegisterBtn').disabled = false;
+  }
+};
+
+window.submitGoogleLogin = async () => {
+  const err = document.getElementById('authError');
+  try {
+    const btn = document.getElementById('btnGoogleBtn');
+    const ori = btn.innerHTML;
+    btn.textContent = 'Carregando...';
+    btn.disabled = true;
+    await window.FirebaseAuth.loginWithGoogle();
+    btn.innerHTML = ori;
+    btn.disabled = false;
+  } catch (e) {
+    err.textContent = 'Erro ao fazer login com Google.';
+    err.style.display = 'block';
+    // Let it recover style on its own eventually or keep loading state if window redirects
+  }
+};
+
+window.submitLogout = async () => {
+  await window.FirebaseAuth.logout();
+};
+
+
 // ─── UTILITÁRIOS ─────────────────────────────────────────
 const fmt = (v) =>
   v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -192,6 +344,8 @@ function recalcular() {
   const r3cf = document.getElementById('r3CustoFixo');
   if (r3cf) r3cf.value = fmt(state.custoFixo);
   calcularCustoProcesso();
+
+  scheduleSave();
 }
 
 // ─── TABELA DE PRECIFICAÇÃO ───────────────────────────────
@@ -444,6 +598,8 @@ function selecionarOpcao(qId, valor, btn) {
   btn.classList.add('selected');
   state.classificador[qId] = valor;
   atualizarResultadoClassificador();
+  
+  scheduleSave();
 }
 
 function atualizarResultadoClassificador() {
