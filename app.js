@@ -146,20 +146,28 @@ window.submitRegister = async () => {
 
 window.submitGoogleLogin = async () => {
   const err = document.getElementById('authError');
+  const btn = document.getElementById('btnGoogleBtn');
+  const ori = btn ? btn.innerHTML : '';
   try {
-    const btn = document.getElementById('btnGoogleBtn');
-    const ori = btn.innerHTML;
-    btn.textContent = 'Carregando...';
-    btn.disabled = true;
+    if(btn) {
+      btn.textContent = 'Carregando...';
+      btn.disabled = true;
+    }
     await window.FirebaseAuth.loginWithGoogle();
-    btn.innerHTML = ori;
-    btn.disabled = false;
+    if(btn) {
+      btn.innerHTML = ori;
+      btn.disabled = false;
+    }
   } catch (e) {
     console.error(e);
-    err.textContent = `Erro do Google: ${e.message || e.code || 'Falha desconhecida'}`;
-    err.style.display = 'block';
-    btn.innerHTML = ori;
-    btn.disabled = false;
+    if(err) {
+      err.textContent = `Erro do Google: ${e.message || e.code || 'Falha desconhecida'}`;
+      err.style.display = 'block';
+    }
+    if(btn) {
+      btn.innerHTML = ori;
+      btn.disabled = false;
+    }
   }
 };
 
