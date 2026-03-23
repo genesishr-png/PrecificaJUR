@@ -155,9 +155,11 @@ window.submitGoogleLogin = async () => {
     btn.innerHTML = ori;
     btn.disabled = false;
   } catch (e) {
-    err.textContent = 'Erro ao fazer login com Google.';
+    console.error(e);
+    err.textContent = `Erro do Google: ${e.message || e.code || 'Falha desconhecida'}`;
     err.style.display = 'block';
-    // Let it recover style on its own eventually or keep loading state if window redirects
+    btn.innerHTML = ori;
+    btn.disabled = false;
   }
 };
 
